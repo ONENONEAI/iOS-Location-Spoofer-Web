@@ -6,7 +6,7 @@
  * ⚠️【特别声明】：本项目完全免费开源，严禁以任何形式进行二次售卖、转售、商业收费代搭建！
  */
 
-import { DEFAULT_LOC, authOk, jsonResponse, errorResponse, corsHeaders } from './_utils.js';
+import { DEFAULT_LOC, authOk, jsonResponse, errorResponse, corsHeaders, normalizeLongitude } from './_utils.js';
 
 export async function onRequestGet(context) {
   const { request, env } = context;
@@ -20,6 +20,7 @@ export async function onRequestGet(context) {
     loc = await env.SPOOFER_DATA.get('loc', { type: 'json' }) || DEFAULT_LOC;
   }
 
+  if (typeof loc.longitude === 'number') loc = { ...loc, longitude: normalizeLongitude(loc.longitude) };
   return jsonResponse(loc);
 }
 

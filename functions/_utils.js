@@ -14,6 +14,11 @@ export const DEFAULT_LOC = {
   verticalAccuracy:   1000
 };
 
+export function normalizeLongitude(lng) {
+  if (typeof lng !== 'number' || !Number.isFinite(lng) || (lng >= -180 && lng <= 180)) return lng;
+  return ((lng % 360) + 540) % 360 - 180;
+}
+
 export function authOk(request, env) {
   const url = new URL(request.url);
   const token = url.searchParams.get('token');

@@ -6,7 +6,7 @@
  * ⚠️【特别声明】：本项目完全免费开源，严禁以任何形式进行二次售卖、转售、商业收费代搭建！
  */
 
-import { DEFAULT_LOC, authOk, jsonResponse, errorResponse, corsHeaders } from './_utils.js';
+import { DEFAULT_LOC, authOk, jsonResponse, errorResponse, corsHeaders, normalizeLongitude } from './_utils.js';
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -25,10 +25,11 @@ export async function onRequestPost(context) {
 
     const updated = { ...current };
     if (typeof data.latitude           === 'number') updated.latitude           = data.latitude;
-    if (typeof data.longitude          === 'number') updated.longitude          = data.longitude;
+    if (typeof data.longitude          === 'number') updated.longitude          = normalizeLongitude(data.longitude);
     if (typeof data.altitude           === 'number') updated.altitude           = data.altitude;
     if (typeof data.horizontalAccuracy === 'number') updated.horizontalAccuracy = data.horizontalAccuracy;
     if (typeof data.verticalAccuracy   === 'number') updated.verticalAccuracy   = data.verticalAccuracy;
+    if (typeof updated.longitude       === 'number') updated.longitude          = normalizeLongitude(updated.longitude);
 
     if (env.SPOOFER_DATA) {
       await env.SPOOFER_DATA.put('loc', JSON.stringify(updated));
