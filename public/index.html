@@ -1128,6 +1128,11 @@ var API = function(p){
   return p + (t ? '?token=' + encodeURIComponent(t) : ''); 
 };
 
+function normalizeLongitude(lng){
+  if(typeof lng!=='number'||!Number.isFinite(lng)||(lng>=-180&&lng<=180))return lng;
+  return ((lng%360)+540)%360-180;
+}
+
 /* ─── GCJ-02 ↔ WGS-84 (China map offset correction) ─────── */
 var GCJ = (function(){
   var PI=Math.PI, a=6378245.0, ee=0.00669342162296594323;
@@ -1238,10 +1243,12 @@ function scheduleElevation(){
 /* ─── Map center → WGS-84 ────────────────────────────────── */
 function onMapMove(){
   var c=map.getCenter();
-  var w=(currentLayer==='osm'||currentLayer==='esri')?[c.lat,c.lng]:GCJ.g2w(c.lat,c.lng);
-  WGS={lat:w[0],lng:w[1]};
+  var lng=normalizeLongitude(c.lng);
+  var w=(currentLayer==='osm'||currentLayer==='esri')?[c.lat,lng]:GCJ.g2w(c.lat,lng);
+  WGS={lat:w[0],lng:normalizeLongitude(w[1])};
   updateBubble();
   updateStatus();
+  if(lockedMarker&&lockedWGS)updateLockedPin(lockedWGS.lat,lockedWGS.lng);
   scheduleElevation();
   updateFavStar();
 }
@@ -1291,7 +1298,8 @@ function switchLayer(name){
   if(name===currentLayer)return;
   var c=map.getCenter();
   // Convert current display coords → WGS-84 → new display coords
-  var wgs=(currentLayer==='osm'||currentLayer==='esri')?[c.lat,c.lng]:GCJ.g2w(c.lat,c.lng);
+  var lng=normalizeLongitude(c.lng);
+  var wgs=(currentLayer==='osm'||currentLayer==='esri')?[c.lat,lng]:GCJ.g2w(c.lat,lng);
   var newDisp=(name==='osm'||name==='esri')?wgs:GCJ.w2g(wgs[0],wgs[1]);
 
   map.removeLayer(layers[currentLayer]);
@@ -1493,6 +1501,7 @@ elBtnLock.addEventListener('click',lockLocation);
 var lockedMarker = null;
 function updateLockedPin(lat, lng) {
   var disp = (currentLayer==='osm'||currentLayer==='esri') ? [lat, lng] : GCJ.w2g(lat, lng);
+  disp[1] += 360*Math.round((map.getCenter().lng-disp[1])/360);
   var pinHtml = '<div class="locked-pin"><div class="locked-pin-inner"></div><div class="locked-pin-dot"></div></div>';
   var icon = L.divIcon({ html: pinHtml, className: '', iconSize: [28, 36], iconAnchor: [14, 36] });
   if (lockedMarker) {
@@ -1543,7 +1552,7 @@ drawer.addEventListener('touchend',function(e){
 function loadFavorites(){
   fetch(API('/favorites'))
     .then(function(r){return r.json();})
-    .then(function(a){favorites=a||[];renderFavorites();updateFavStar();})
+    .then(function(a){favorites=(a||[]).map(function(f){return Object.assign({},f,{longitude:normalizeLongitude(f.longitude)});});renderFavorites();updateFavStar();})
     .catch(function(){});
 }
 
@@ -1867,7 +1876,7 @@ handleAuthentication(function(activeToken) {
   fetch(API('/loc.json'))
     .then(function(r){return r.json();})
     .then(function(d){
-      WGS={lat:d.latitude||39.90872,lng:d.longitude||116.39748};
+      WGS={lat:d.latitude||39.90872,lng:normalizeLongitude(typeof d.longitude==='number'?d.longitude:116.39748)};
       lockedWGS={lat:WGS.lat,lng:WGS.lng};
       altitude=d.altitude||null;
       hacc=d.horizontalAccuracy||39;
